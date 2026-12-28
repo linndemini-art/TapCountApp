@@ -18,6 +18,9 @@ button { border: 0; border-radius: 22px; color: #fff; }
   background: linear-gradient(135deg, #4aa3e8, #3762e3); }
 .row { display: flex; gap: 12px; margin: 20px 0; }
 .row button { flex: 1; height: 56px; font-size: 17px; background: #252d42; }
+#history { background: #171e30; border-radius: 22px; padding: 6px 18px; margin-bottom: 20px; max-height: 220px; overflow-y: auto; }
+.item { display: flex; justify-content: space-between; padding: 10px 0; }
+body { padding: 16px 0; }
 </style>
 </head>
 <body>
@@ -32,7 +35,9 @@ button { border: 0; border-radius: 22px; color: #fff; }
   <div class="row">
     <button onclick="change(-1)">-1 Undo</button>
     <button onclick="resetDay()">Reset</button>
+    <button id="save" onclick="saveHistory()">Save</button>
   </div>
+  <div id="history"></div>
   <div class="muted">Auto-saved locally on device</div>
 </div>
 <script>
@@ -44,7 +49,26 @@ function today() {
 function load() {
   return JSON.parse(localStorage.getItem('history') || '{}');
 }
+function saved() {
+  return JSON.parse(localStorage.getItem('saved') || '{}');
+}
+function saveHistory() {
+  const s = saved();
+  s[today()] = load()[today()] || 0;
+  localStorage.setItem('saved', JSON.stringify(s));
+  show();
+}
+function showHistory() {
+  const h = load(), s = saved(), t = today();
+  const rows = Object.keys({ ...h, ...s }).sort().reverse()
+    .map(d => [d, d === t ? s[d] : h[d] || s[d]])
+    .filter(x => x[1] > 0)
+    .map(x => '<div class="item"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>');
+  document.getElementById('history').innerHTML =
+    rows.join('') || '<div class="item muted">No history yet</div>';
+}
 function show() {
+  showHistory();
   document.getElementById('count').textContent = load()[today()] || 0;
   document.getElementById('date').textContent = new Date().toDateString();
 }

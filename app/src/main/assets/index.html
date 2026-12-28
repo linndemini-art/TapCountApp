@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+* { box-sizing: border-box; font-family: sans-serif; }
+body { margin: 0; min-height: 100vh; display: flex; align-items: center;
+  justify-content: center; background: #141a2c; color: #e5e9f0; text-align: center; }
+.card { width: 90%; max-width: 420px; padding: 28px 24px; border-radius: 28px; background: #1d2437; }
+h1 { font-size: 22px; font-weight: 500; margin: 0; }
+.muted { color: #8b93a7; }
+.box { background: #171e30; border-radius: 22px; padding: 20px; margin: 24px 0; }
+#count { font-size: 96px; color: #5ab4f0; }
+.label { letter-spacing: 3px; }
+button { border: 0; border-radius: 22px; color: #fff; }
+#add { width: 100%; height: 130px; font-size: 28px;
+  background: linear-gradient(135deg, #4aa3e8, #3762e3); }
+.row { display: flex; gap: 12px; margin: 20px 0; }
+.row button { flex: 1; height: 56px; font-size: 17px; background: #252d42; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Daily Order Counter</h1>
+  <div class="muted" id="date"></div>
+  <div class="box">
+    <div id="count">0</div>
+    <div class="muted label">ORDERS TODAY</div>
+  </div>
+  <button id="add" onclick="change(1)">+1 Order</button>
+  <div class="row">
+    <button onclick="change(-1)">-1 Undo</button>
+    <button onclick="resetDay()">Reset</button>
+  </div>
+  <div class="muted">Auto-saved locally on device</div>
+</div>
+<script>
+function today() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function load() {
+  return JSON.parse(localStorage.getItem('history') || '{}');
+}
+function show() {
+  document.getElementById('count').textContent = load()[today()] || 0;
+  document.getElementById('date').textContent = new Date().toDateString();
+}
+function save(value) {
+  const h = load();
+  h[today()] = value;
+  localStorage.setItem('history', JSON.stringify(h));
+  show();
+}
+function change(n) {
+  save(Math.max(0, (load()[today()] || 0) + n));
+}
+function resetDay() {
+  if (confirm("Reset today's count?")) save(0);
+}
+document.addEventListener('visibilitychange', show);
+show();
+</script>
+</body>
+</html>

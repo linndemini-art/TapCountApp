@@ -1,0 +1,22 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background>
+        <shape>
+            <gradient android:angle="315"
+                android:startColor="#4AA3E8" android:endColor="#3762E3" />
+        </shape>
+    </background>
+    <foreground>
+        <vector android:width="108dp" android:height="108dp"
+            android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#26FFFFFF"
+                android:pathData="M22,54a32,32 0 1,0 64,0a32,32 0 1,0 -64,0z" />
+            <path android:fillColor="#40FFFFFF"
+                android:pathData="M27,54a27,27 0 1,0 54,0a27,27 0 1,0 -54,0z" />
+            <path android:fillColor="#FFFFFF"
+                android:pathData="M32,54a22,22 0 1,0 44,0a22,22 0 1,0 -44,0z" />
+            <path android:strokeColor="#3762E3" android:strokeWidth="5"
+                android:strokeLineCap="round" android:strokeLineJoin="round"
+                android:pathData="M39,54H53 M46,47V61 M59,49L66,44V64" />
+        </vector>
+    </foreground>
+</adaptive-icon>

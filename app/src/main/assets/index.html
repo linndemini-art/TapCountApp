@@ -82,8 +82,12 @@ function change(n) {
   save(Math.max(0, (load()[today()] || 0) + n));
 }
 function resetDay() {
-  if (confirm("Reset today's count?")) save(0);
-}
+  if (confirm("Delete today's data?")) {
+    const s = saved();
+    delete s[today()];
+    localStorage.setItem('saved', JSON.stringify(s));
+    save(0);
+  }
 document.addEventListener('visibilitychange', show);
 show();
 </script>

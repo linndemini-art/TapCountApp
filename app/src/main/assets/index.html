@@ -33,6 +33,8 @@ body { padding: 16px 0; }
 .cal b { display: block; font-size: 13px; }
 .month { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 #stats { display: none; }
+#date { display: block; margin: 16px auto 0; padding: 8px 14px; border: 0; border-radius: 14px;
+  background: #252d42; color: #e5e9f0; font-size: 16px; color-scheme: dark; }
 </style>
 </head>
 <body>
@@ -41,10 +43,10 @@ body { padding: 16px 0; }
     <h1>Daily Order Counter</h1>
     <button class="small" onclick="openStats()">Stats</button>
   </div>
-  <div class="muted" id="date"></div>
+  <input type="date" id="date" aria-label="Choose a day" onchange="pick(this.value)">
   <div class="box">
     <div id="count">0</div>
-    <div class="muted label">ORDERS TODAY</div>
+    <div class="muted label" id="label">ORDERS TODAY</div>
   </div>
   <button id="add" onclick="change(1)">+1 Order</button>
   <div class="row">
@@ -86,9 +88,12 @@ function saved() {
 }
 function saveHistory() {
   const s = saved();
-  s[today()] = load()[today()] || 0;
+  s[selected()] = counts()[selected()] || 0;
   localStorage.setItem('saved', JSON.stringify(s));
   show();
+  const b = document.getElementById('save');
+  b.textContent = 'Saved \u2713';
+  setTimeout(() => b.textContent = 'Save', 1500);
 }
 function showHistory() {
   const h = load(), s = saved(), t = today();
@@ -144,25 +149,41 @@ function closeStats() {
   document.getElementById('stats').style.display = 'none';
   document.getElementById('main').style.display = 'block';
 }
+let picked = null;
+function selected() {
+  return picked || today();
+}
+function pick(d) {
+  picked = d && d < today() ? d : null;
+  show();
+}
 function show() {
   showStats();
   showHistory();
-  document.getElementById('count').textContent = load()[today()] || 0;
-  document.getElementById('date').textContent = new Date().toDateString();
+  const past = selected() !== today();
+  document.getElementById('count').textContent = counts()[selected()] || 0;
+  document.getElementById('label').textContent = past ? 'ORDERS ON ' + selected() : 'ORDERS TODAY';
+  document.getElementById('date').value = selected();
+  document.getElementById('date').max = today();
 }
 function save(value) {
   const h = load();
-  h[today()] = value;
+  h[selected()] = value;
   localStorage.setItem('history', JSON.stringify(h));
+  if (selected() !== today()) {
+    const s = saved();
+    delete s[selected()];
+    localStorage.setItem('saved', JSON.stringify(s));
+  }
   show();
 }
 function change(n) {
-  save(Math.max(0, (load()[today()] || 0) + n));
+  save(Math.max(0, (counts()[selected()] || 0) + n));
 }
 function resetDay() {
-  if (confirm("Delete today's data?")) {
+  if (confirm(selected() === today() ? "Delete today's data?" : "Delete data for " + selected() + "?")) {
     const s = saved();
-    delete s[today()];
+    delete s[selected()];
     localStorage.setItem('saved', JSON.stringify(s));
     save(0);
   }

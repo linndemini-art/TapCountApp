@@ -8,7 +8,7 @@
 body { margin: 0; min-height: 100vh; display: flex; align-items: center;
   justify-content: center; background: #141a2c; color: #e5e9f0; text-align: center; }
 .card { width: 90%; max-width: 420px; padding: 28px 24px; border-radius: 28px; background: #1d2437; }
-h1 { font-size: 22px; font-weight: 500; margin: 0; }
+h1 { font-size: 20px; font-weight: 500; margin: 0; }
 .muted { color: #8b93a7; }
 .box { background: #171e30; border-radius: 22px; padding: 20px; margin: 24px 0; }
 #count { font-size: 96px; color: #5ab4f0; }
@@ -21,11 +21,26 @@ button { border: 0; border-radius: 22px; color: #fff; }
 #history { background: #171e30; border-radius: 22px; padding: 6px 18px; margin-bottom: 20px; max-height: 220px; overflow-y: auto; }
 .item { display: flex; justify-content: space-between; padding: 10px 0; }
 body { padding: 16px 0; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
+.small { background: #252d42; padding: 10px 16px; font-size: 15px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 16px 0; }
+.grid div { background: #171e30; border-radius: 14px; padding: 10px; }
+.grid b { display: block; font-size: 24px; color: #5ab4f0; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; font-size: 11px; }
+.cal div { padding: 4px 0; border-radius: 8px; }
+.cal .day { background: #171e30; min-height: 36px; }
+.cal .now { background: #3762e3; }
+.cal b { display: block; font-size: 13px; }
+.month { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+#stats { display: none; }
 </style>
 </head>
 <body>
-<div class="card">
-  <h1>Daily Order Counter</h1>
+<div class="card" id="main">
+  <div class="head">
+    <h1>Daily Order Counter</h1>
+    <button class="small" onclick="openStats()">Stats</button>
+  </div>
   <div class="muted" id="date"></div>
   <div class="box">
     <div id="count">0</div>
@@ -37,14 +52,31 @@ body { padding: 16px 0; }
     <button onclick="resetDay()">Reset</button>
     <button id="save" onclick="saveHistory()">Save</button>
   </div>
-  <div id="history"></div>
+  
   <div class="muted">Auto-saved locally on device</div>
 </div>
+<div class="card" id="stats">
+  <div class="head">
+    <button class="small" onclick="closeStats()">&#8592; Back</button>
+    <h1>Stats</h1>
+  </div>
+  <div class="grid" id="totals"></div>
+  <div class="month">
+    <button class="small" onclick="moveMonth(-1)">&#8249;</button>
+    <b id="monthName"></b>
+    <button class="small" onclick="moveMonth(1)">&#8250;</button>
+  </div>
+  <div class="cal" id="calendar"></div>
+  <h3>History</h3>
+  <div id="history"></div>
+</div>
 <script>
-function today() {
-  const d = new Date();
+function key(d) {
   const p = n => String(n).padStart(2, '0');
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function today() {
+  return key(new Date());
 }
 function load() {
   return JSON.parse(localStorage.getItem('history') || '{}');
@@ -67,7 +99,53 @@ function showHistory() {
   document.getElementById('history').innerHTML =
     rows.join('') || '<div class="item muted">No history yet</div>';
 }
+let offset = 0;
+function counts() {
+  const h = load(), s = saved(), t = today(), all = {};
+  Object.keys({ ...h, ...s }).forEach(d => all[d] = d === t ? h[d] || 0 : h[d] || s[d] || 0);
+  return all;
+}
+function showStats() {
+  const all = counts(), now = new Date(), t = today();
+  const monday = key(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7));
+  const sum = list => list.reduce((n, d) => n + all[d], 0);
+  const days = Object.keys(all).filter(d => all[d] > 0 && d <= t);
+  const best = days.slice().sort((a, b) => all[b] - all[a])[0];
+  document.getElementById('totals').innerHTML = [
+    ['This week', sum(days.filter(d => d >= monday))],
+    ['This month', sum(days.filter(d => d.startsWith(t.slice(0, 7))))],
+    ['Average per day', days.length ? (sum(days) / days.length).toFixed(1) : 0],
+    ['Best day' + (best ? ' (' + best.slice(5) + ')' : ''), best ? all[best] : 0]
+  ].map(x => '<div>' + x[0] + '<b>' + x[1] + '</b></div>').join('');
+
+  const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  const y = first.getFullYear(), m = first.getMonth();
+  document.getElementById('monthName').textContent =
+    first.toLocaleDateString('en', { month: 'long', year: 'numeric' });
+  let html = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(d => '<div class="muted">' + d + '</div>').join('');
+  html += '<span></span>'.repeat((first.getDay() + 6) % 7);
+  for (let i = 1; i <= new Date(y, m + 1, 0).getDate(); i++) {
+    const d = key(new Date(y, m, i));
+    html += '<div class="day' + (d === t ? ' now' : '') + '">' + i + '<b>' + (all[d] || '') + '</b></div>';
+  }
+  document.getElementById('calendar').innerHTML = html;
+}
+function moveMonth(n) {
+  offset += n;
+  showStats();
+}
+function openStats() {
+  offset = 0;
+  document.getElementById('main').style.display = 'none';
+  document.getElementById('stats').style.display = 'block';
+  show();
+}
+function closeStats() {
+  document.getElementById('stats').style.display = 'none';
+  document.getElementById('main').style.display = 'block';
+}
 function show() {
+  showStats();
   showHistory();
   document.getElementById('count').textContent = load()[today()] || 0;
   document.getElementById('date').textContent = new Date().toDateString();

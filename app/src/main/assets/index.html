@@ -35,6 +35,12 @@ body { padding: 16px 0; }
 #stats { display: none; }
 #date { display: block; margin: 16px auto 0; padding: 8px 14px; border: 0; border-radius: 14px;
   background: #252d42; color: #e5e9f0; font-size: 16px; color-scheme: dark; }
+.range { display: flex; gap: 8px; }
+.range label { flex: 1; min-width: 0; }
+.range input { width: 100%; margin-top: 4px; padding: 8px; border: 0; border-radius: 12px; background: #252d42; color: #e5e9f0; color-scheme: dark; }
+#chart { display: flex; gap: 3px; height: 180px; background: #171e30; border-radius: 14px; padding: 10px 6px; }
+.col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; font-size: 10px; }
+.bar { background: #5ab4f0; border-radius: 4px 4px 0 0; margin: 3px 1px 4px; }
 </style>
 </head>
 <body>
@@ -64,6 +70,14 @@ body { padding: 16px 0; }
     <h1>Stats</h1>
   </div>
   <div class="grid" id="totals"></div>
+  <h3>Orders per month</h3>
+  <div id="chart"></div>
+  <h3>Count between dates</h3>
+  <div class="range">
+    <label>Start<input type="date" id="from" onchange="showRange()"></label>
+    <label>End<input type="date" id="to" onchange="showRange()"></label>
+  </div>
+  <h3 id="rangeTotal"></h3>
   <div class="month">
     <button class="small" onclick="moveMonth(-1)">&#8249;</button>
     <b id="monthName"></b>
@@ -121,8 +135,21 @@ function showStats() {
     ['This week', sum(days.filter(d => d >= monday))],
     ['This month', sum(days.filter(d => d.startsWith(t.slice(0, 7))))],
     ['Average per day', days.length ? (sum(days) / days.length).toFixed(1) : 0],
+    ['This year', sum(days.filter(d => d.startsWith(t.slice(0, 4))))],
+    ['Total', sum(days)],
     ['Best day' + (best ? ' (' + best.slice(5) + ')' : ''), best ? all[best] : 0]
   ].map(x => '<div>' + x[0] + '<b>' + x[1] + '</b></div>').join('');
+
+  const months = [];
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const prefix = key(d).slice(0, 7);
+    months.push([d.toLocaleDateString('en', { month: 'short' }), sum(days.filter(x => x.startsWith(prefix)))]);
+  }
+  const top = Math.max(1, ...months.map(x => x[1]));
+  document.getElementById('chart').innerHTML = months.map(x =>
+    '<div class="col"><span>' + (x[1] || '') + '</span><div class="bar" style="height:' +
+    Math.round(x[1] / top * 120) + 'px"></div><span class="muted">' + x[0] + '</span></div>').join('');
 
   const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
   const y = first.getFullYear(), m = first.getMonth();
@@ -136,12 +163,23 @@ function showStats() {
   }
   document.getElementById('calendar').innerHTML = html;
 }
+function showRange() {
+  const from = document.getElementById('from').value, to = document.getElementById('to').value;
+  const out = document.getElementById('rangeTotal');
+  if (!from || !to) { out.textContent = 'Choose both dates'; return; }
+  if (from > to) { out.textContent = 'Start date is after end date'; return; }
+  const all = counts();
+  out.textContent = 'Orders: ' + Object.keys(all)
+    .filter(d => d >= from && d <= to)
+    .reduce((n, d) => n + all[d], 0);
+}
 function moveMonth(n) {
   offset += n;
   showStats();
 }
 function openStats() {
   offset = 0;
+  showRange();
   document.getElementById('main').style.display = 'none';
   document.getElementById('stats').style.display = 'block';
   show();

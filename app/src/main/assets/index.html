@@ -47,6 +47,7 @@ body { padding: 16px 0; }
   <div class="box">
     <div id="count">0</div>
     <div class="muted label" id="label">ORDERS TODAY</div>
+    <div class="muted" id="last"></div>
   </div>
   <button id="add" onclick="change(1)">+1 Order</button>
   <div class="row">
@@ -157,7 +158,17 @@ function pick(d) {
   picked = d && d < today() ? d : null;
   show();
 }
+function times() {
+  return JSON.parse(localStorage.getItem('times') || '{}');
+}
+function setTime(value) {
+  const t = times();
+  if (value) t[selected()] = value; else delete t[selected()];
+  localStorage.setItem('times', JSON.stringify(t));
+}
 function show() {
+  const time = times()[selected()];
+  document.getElementById('last').textContent = time ? 'Last order: ' + time : '';
   showStats();
   showHistory();
   const past = selected() !== today();
@@ -178,6 +189,9 @@ function save(value) {
   show();
 }
 function change(n) {
+  if (n > 0 && selected() === today()) {
+    setTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+  }
   save(Math.max(0, (counts()[selected()] || 0) + n));
 }
 function resetDay() {
@@ -185,6 +199,7 @@ function resetDay() {
     const s = saved();
     delete s[selected()];
     localStorage.setItem('saved', JSON.stringify(s));
+    setTime(null);
     save(0);
   }
 }

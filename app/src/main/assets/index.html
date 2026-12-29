@@ -41,6 +41,7 @@ body { padding: 16px 0; }
 #chart { display: flex; gap: 3px; height: 180px; background: #171e30; border-radius: 14px; padding: 10px 6px; }
 .col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; font-size: 10px; }
 .bar { background: #5ab4f0; border-radius: 4px 4px 0 0; margin: 3px 1px 4px; }
+.field { display: block; width: 100%; margin-bottom: 8px; padding: 12px; border: 0; border-radius: 12px; background: #252d42; color: #e5e9f0; font-size: 15px; }
 </style>
 </head>
 <body>
@@ -62,7 +63,7 @@ body { padding: 16px 0; }
     <button id="save" onclick="saveHistory()">Save</button>
   </div>
   
-  <div class="muted">Auto-saved locally on device</div>
+  <div class="muted" id="note">Auto-saved locally on device</div>
 </div>
 <div class="card" id="stats">
   <div class="head">
@@ -84,6 +85,11 @@ body { padding: 16px 0; }
     <button class="small" onclick="moveMonth(1)">&#8250;</button>
   </div>
   <div class="cal" id="calendar"></div>
+  <h3>Online backup</h3>
+  <input class="field" type="url" id="url" placeholder="Web app URL">
+  <input class="field" type="password" id="pass" placeholder="Backup password">
+  <button class="small" onclick="connect()">Connect / Restore</button>
+  <p class="muted" id="status"></p>
   <h3>History</h3>
   <div id="history"></div>
 </div>
@@ -107,6 +113,7 @@ function saveHistory() {
   localStorage.setItem('saved', JSON.stringify(s));
   show();
   const b = document.getElementById('save');
+  scheduleSync();
   b.textContent = 'Saved \u2713';
   setTimeout(() => b.textContent = 'Save', 1500);
 }
@@ -204,6 +211,69 @@ function setTime(value) {
   if (value) t[selected()] = value; else delete t[selected()];
   localStorage.setItem('times', JSON.stringify(t));
 }
+let timer = null;
+function config() {
+  return JSON.parse(localStorage.getItem('backup') || 'null');
+}
+function status(text) {
+  document.getElementById('status').textContent = text;
+  document.getElementById('note').textContent = text || 'Auto-saved locally on device';
+}
+async function send(c, body) {
+  const res = await fetch(c.url, { method: 'POST', body: JSON.stringify({ key: c.key, ...body }) });
+  const out = await res.json();
+  if (!out.ok) throw new Error('rejected');
+  return out;
+}
+function localRows() {
+  const h = load(), s = saved(), t = times();
+  return Object.keys({ ...h, ...s }).sort()
+    .map(d => [d, String(h[d] ?? ''), String(s[d] ?? ''), t[d] || '']);
+}
+async function sync() {
+  const c = config();
+  if (!c) return;
+  try {
+    await send(c, { action: 'save', rows: localRows() });
+    status('Backed up at ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+  } catch (e) {
+    status('Not backed up yet. Check internet or password.');
+  }
+}
+function scheduleSync() {
+  clearTimeout(timer);
+  timer = setTimeout(sync, 2000);
+}
+async function connect() {
+  const c = { url: document.getElementById('url').value.trim(), key: document.getElementById('pass').value };
+  if (!c.url.startsWith('https://script.google.com/') || !c.url.endsWith('/exec') || !c.key) {
+    status('Enter the /exec link and your password');
+    return;
+  }
+  status('Connecting...');
+  try {
+    const out = await send(c, { action: 'restore' });
+    const h = load(), s = saved(), t = times();
+    out.rows.forEach(r => {
+      const d = r[0];
+      const mine = Math.max(h[d] || 0, s[d] || 0);
+      const theirs = Math.max(Number(r[1]) || 0, Number(r[2]) || 0);
+      if (!(d in h || d in s) || theirs > mine) {
+        if (r[1] !== '') h[d] = Number(r[1]);
+        if (r[2] !== '') s[d] = Number(r[2]);
+        if (r[3]) t[d] = r[3];
+      }
+    });
+    localStorage.setItem('history', JSON.stringify(h));
+    localStorage.setItem('saved', JSON.stringify(s));
+    localStorage.setItem('times', JSON.stringify(t));
+    localStorage.setItem('backup', JSON.stringify(c));
+    show();
+    await sync();
+  } catch (e) {
+    status('Could not connect. Check the link, password and internet.');
+  }
+}
 function show() {
   const time = times()[selected()];
   document.getElementById('last').textContent = time ? 'Last order: ' + time : '';
@@ -219,6 +289,7 @@ function save(value) {
   const h = load();
   h[selected()] = value;
   localStorage.setItem('history', JSON.stringify(h));
+  scheduleSync();
   if (selected() !== today()) {
     const s = saved();
     delete s[selected()];
@@ -241,7 +312,13 @@ function resetDay() {
     save(0);
   }
 }
-document.addEventListener('visibilitychange', show);
+document.addEventListener('visibilitychange', () => { show(); sync(); });
+window.addEventListener('online', sync);
+if (config()) {
+  document.getElementById('url').value = config().url;
+  document.getElementById('pass').value = config().key;
+  sync();
+}
 show();
 </script>
 </body>
